@@ -25,7 +25,7 @@ rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc
    pipx run pre-commit run --all-files
    ```
 
-   The hooks run cargo fmt, cargo clippy, trufflehog and talisman.
+   The hooks run cargo fmt, cargo clippy and trufflehog.
 
 2. Do the tests:
 
@@ -74,16 +74,18 @@ CI builds the binaries for each tag and attaches them to a GitHub release.
 
 ## Procedure: update restic
 
-1. Find the version of the latest restic release.
-2. Download its `SHA256SUMS` file:
+Renovate opens a pull request when restic has a new release. The workflow `renovate-hashes` then adds a
+commit with the SHA-256 values of the new release files and starts CI.
 
-   ```bash
-   curl -sSL https://github.com/restic/restic/releases/download/v0.20.0/SHA256SUMS
-   ```
+1. Make sure that the pull request contains the commit "chore(deps): update the SHA-256 values of restic".
+2. Make sure that CI passes.
+3. Merge the pull request.
 
-3. In `src/restic.rs`, change `VERSION`. Copy the SHA-256 values of the `darwin_arm64`, `darwin_amd64` and
-   `windows_amd64` files into `asset`.
-4. Install serpula on macOS and on Windows. Make sure that the download is successful.
+To update restic by hand, change `VERSION` in `src/restic.rs`. Then calculate the SHA-256 values:
+
+```bash
+sh scripts/update-restic-hashes.sh origin/main
+```
 
 ## Rules
 

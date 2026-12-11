@@ -6,6 +6,7 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [main]
+  workflow_dispatch: # .github/workflows/renovate-hashes.yml starts CI after its commit
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
