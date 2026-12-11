@@ -1,10 +1,8 @@
 # Contributing
 
-serpula is one Python file with no dependencies (see [ADR-0002](docs/adr/0002-one-python-file.md)).
-
 ## Procedure: prepare the development environment
 
-1. Install Python 3.9 or later. CI uses the version in `.github/workflows/ci.yml`.
+1. Install Python 3.9 or later (ADR-0002).
 2. Install the Git hooks. They format and examine the code, check the commit messages and do the tests
    before a push:
 

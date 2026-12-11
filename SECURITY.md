@@ -15,7 +15,7 @@ Only the latest release gets security fixes.
 serpula keeps the password of a restic repository and, for S3, the access keys. A summary of the controls:
 
 - The secrets are in one file. The file has mode `0600`, and its directory has mode `0700`.
-- serpula gives restic only the variables of an allow list (see [README.md](README.md), "Configuration").
+- serpula gives restic only the variables in [README.md](README.md), "Configuration".
 - The launchd agents do not contain secrets. They contain only the restic arguments and `PATH`.
 - A notification gives only the restic command, the host name and the type of the error. It does not give
   the error message, because the message can contain paths or repository addresses.
@@ -23,7 +23,6 @@ serpula keeps the password of a restic repository and, for S3, the access keys. 
 - The ntfy topic is 48 random hexadecimal characters (`secrets.token_hex`). The topic is the only
   protection of the notifications on `ntfy.sh`.
 - A lock file makes sure that only one restic command runs at a time.
-- serpula has no dependencies other than the Python standard library and restic.
 
 ## Recommendations for users
 

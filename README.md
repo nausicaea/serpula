@@ -3,8 +3,8 @@
 serpula starts [restic](https://restic.net/) on a schedule on macOS. When a restic command fails, serpula
 sends a notification to an [ntfy](https://ntfy.sh/) topic.
 
-serpula is one Python file. It uses only the Python standard library. The command `install` writes three
-launchd agents: backup, forget and check.
+serpula is one Python file with no dependencies (ADR-0002). The command `install` writes three launchd
+agents: backup, forget and check.
 
 > [!NOTE]
 > **Claude wrote a large part of this project.** Claude is an AI model from Anthropic. Claude wrote
@@ -13,7 +13,6 @@ launchd agents: backup, forget and check.
 >
 > - Model: Claude (through Claude Code). Claude Opus 5.5 (`claude-opus-5-5`) wrote the documentation.
 > - Development time: 2026-08-02 to 2026-08-17
-> - See [Authorship](#authorship).
 
 ## Requirements
 
@@ -55,8 +54,7 @@ launchd agents: backup, forget and check.
    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/net.nausicaea.serpula.check.plist
    ```
 
-The command `install` does not overwrite a secrets file that exists. It writes the launchd agents again each
-time.
+The command `install` does not overwrite a secrets file that exists.
 
 ## Commands
 
@@ -122,26 +120,7 @@ priority over the file. serpula sends the notifications to `ntfy.sh`.
 - [Architecture decision records](docs/adr/README.md)
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
-- [Writing rules (ASD-STE100)](docs/writing-style.md)
 - [Instructions for coding agents](AGENTS.md)
-
-## Authorship
-
-Claude, an AI model of Anthropic, wrote a large part of this project: the first version in Rust, the
-modules and the tests of that version, bug fixes and tests of the Python version, and this documentation.
-
-The maintainer gave the requirements and the decisions. The maintainer examined the code, changed and
-corrected it, removed the Rust version and merged the changes. The Git history shows the work of Claude in
-the commit messages.
-
-The time frame of the development:
-
-| Date | Work |
-| --- | --- |
-| 2 August 2026 | The first commit. The first version in Rust. |
-| 14 to 15 August 2026 | The Python version in one file. The removal of the Rust version. |
-| 17 August 2026 | The last change to the behaviour. |
-| 17 October 2026 | Version 0.1.0. |
 
 ## Licence
 

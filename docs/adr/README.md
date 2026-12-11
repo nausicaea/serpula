@@ -3,9 +3,6 @@
 This directory contains the architecture decision records (ADRs) of serpula.
 An ADR records one important decision, the context and the consequences.
 
-We use the [MADR](https://adr.github.io/madr/) format. We write the ADRs in
-ASD-STE100 Simplified Technical English (see [the writing rules](../writing-style.md)).
-
 ## Procedure: add an ADR
 
 1. Copy `0000-template.md`.
@@ -25,4 +22,4 @@ Then set the status of the old ADR to "Superseded by ADR-NNNN".
 | --- | --- | --- |
 | [0001](0001-record-architecture-decisions.md) | Record the architecture decisions | Accepted |
 | [0002](0002-one-python-file.md) | Make serpula one Python file with no dependencies | Accepted |
-| [0003](0003-development-workflow.md) | Use conventional commits, ASD-STE100 and Renovate | Accepted |
+| [0003](0003-development-workflow.md) | Use conventional commits, ASD-STE100 and shared rules for agents | Accepted |
