@@ -1,6 +1,6 @@
 # ADR-0004: Write serpula in Rust for macOS and Windows
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 
 ## Context

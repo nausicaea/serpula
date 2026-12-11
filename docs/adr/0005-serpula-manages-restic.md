@@ -1,6 +1,6 @@
 # ADR-0005: serpula installs and manages restic
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 
 ## Context
