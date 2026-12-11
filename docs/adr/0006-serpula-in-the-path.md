@@ -1,6 +1,6 @@
 # ADR-0006: Add the command `serpula` to the PATH
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-11
 
 ## Context
