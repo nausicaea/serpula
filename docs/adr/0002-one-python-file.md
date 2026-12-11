@@ -1,6 +1,6 @@
 # ADR-0002: Make serpula one Python file with no dependencies
 
-- Status: Accepted
+- Status: Superseded by ADR-0004
 - Date: 2026-12-11 (the decision: 2026-08-15)
 
 ## Context

@@ -21,18 +21,6 @@ repos:
   repo: https://github.com/pre-commit/pre-commit-hooks
   rev: v6.0.0
 - hooks:
-  - id: black
-  repo: https://github.com/psf/black-pre-commit-mirror
-  rev: 26.5.1
-- hooks:
-  - id: mypy
-  repo: https://github.com/pre-commit/mirrors-mypy
-  rev: v2.3.0
-- hooks:
-  - id: ruff-check
-  repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.15.22
-- hooks:
   - id: trufflehog
   repo: https://github.com/trufflesecurity/trufflehog
   rev: v3.95.9
@@ -47,11 +35,22 @@ repos:
   repo: https://github.com/commitizen-tools/commitizen
   rev: v4.17.0
 - hooks:
-  - entry: python3 -m unittest serpula
-    files: ^serpula\.py$
-    id: serpula-tests
+  - entry: cargo fmt --check
+    id: cargo-fmt
     language: system
-    name: Run serpula unit tests
+    name: cargo fmt
+    pass_filenames: false
+    types: [rust]
+  - entry: cargo clippy --all-targets --locked -- -D warnings
+    id: cargo-clippy
+    language: system
+    name: cargo clippy
+    pass_filenames: false
+    types: [rust]
+  - entry: cargo test --locked
+    id: cargo-test
+    language: system
+    name: cargo test
     pass_filenames: false
     stages:
     - pre-push

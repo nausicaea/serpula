@@ -1,0 +1,27 @@
+[package]
+name = "serpula"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Start restic on a schedule on macOS and Windows, and send a notification when restic fails"
+license = "Unlicense"
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+bzip2 = "0.6.1"
+clap = { version = "4.6.10", features = ["derive"] }
+getrandom = "0.4.4"
+rpassword = "7.5.5"
+sha2 = "0.11.3"
+ureq = { version = "3.6.0", default-features = false, features = ["native-tls"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.191"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

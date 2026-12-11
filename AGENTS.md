@@ -14,27 +14,28 @@ repeat them.
 
 ## Structure
 
-`serpula.py` has these parts, from top to bottom:
-
-| Part | Contents |
+| File | Contents |
 | --- | --- |
-| `RDN`, `RESTIC`, `Context` | The constants and the paths in `~/Library`. |
-| `Schedule`, `Interval`, `Calendar` | The launchd schedules. |
-| `Job`, `Backup`, `Forget`, `Check` | The restic commands of the launchd agents. |
-| `Priority`, `notify`, `get_ntfy_topic` | The ntfy notifications. |
-| `parse_env_content` to `build_restic_env` | The secrets file and the environment of restic. |
-| `plist_label`, `plist_document` | The launchd plist files. |
-| `cmd_proxy`, `cmd_install`, `main` | The commands. |
-| `Test...` classes | The unit tests. |
+| `src/main.rs` | The command line and the commands. |
+| `src/context.rs` | `RDN`, the platform and the paths. |
+| `src/job.rs` | The scheduled jobs, their restic arguments and the default excludes. |
+| `src/scheduler/` | The `Scheduler` interface. `launchd.rs` for macOS, `task_scheduler.rs` for Windows. |
+| `src/restic.rs` | The download of restic and the restic commands. |
+| `src/secrets.rs` | The secrets file, DPAPI and the environment of restic. |
+| `src/notify.rs` | The ntfy notifications. |
+
+Each file contains its unit tests.
 
 ## Rules
 
-- Keep serpula in one file, with no dependencies and compatible with Python 3.9 (ADR-0002).
-- Do not change `RDN`, the paths in `Context` or the plist labels without a reason in the pull request.
-  Installed agents and secrets files use them.
-- Give restic only the variables of the allow list in `build_restic_env`.
+- serpula operates on macOS and Windows (ADR-0004). Examine each change for both platforms.
+- Do not change `RDN`, the paths in `Context`, the launchd labels or the task names without a reason in
+  the pull request. Installed jobs and secrets files use them.
+- Give restic only the variables of `ALLOWED` in `src/secrets.rs`.
 - Keep the notification content as SECURITY.md describes. Add no secret, path or restic output.
-- Tests do not use the network, restic or launchd. Use `unittest.mock` and temporary directories.
+- Do not add a dependency without a reason in the pull request.
+- Tests do not use the network, restic, launchd or Task Scheduler. Test the generated documents and use
+  temporary directories.
 - Write `--help` text and error messages in ASD-STE100, as the documentation.
 - Update `README.md` when you change the behaviour that a user sees.
 
@@ -45,5 +46,6 @@ repeat them.
 
 ## Old names
 
-serpula was a Rust program before 15 August 2026 (ADR-0002). The `CHANGELOG.md` and the Git history still
-show that version, for example the log crate and radicle. Do not change these entries.
+serpula was a Rust program before 15 August 2026, and a Python file from 15 August 2026 to December 2026
+(ADR-0002, ADR-0004). The `CHANGELOG.md` and the Git history still show these versions, for example the
+log crate, radicle and `serpula.py`. Do not change these entries.

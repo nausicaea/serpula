@@ -11,17 +11,98 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
 permissions:
   contents: read
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+    - uses: dtolnay/rust-toolchain@2c7215f132e9ebf062739d9130488b56d53c060c # stable (2026-07-16)
       with:
-        python-version: 3.15.2
-    - name: Run unit tests
+        toolchain: stable
+        components: clippy, rustfmt
+        targets: aarch64-apple-darwin, x86_64-pc-windows-msvc
+    - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+    - run: cargo fmt --check
+    - run: cargo clippy --all-targets --locked -- -D warnings
+    - run: cargo clippy --all-targets --locked --target aarch64-apple-darwin -- -D warnings
+    - run: cargo clippy --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
+
+  test:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: dtolnay/rust-toolchain@2c7215f132e9ebf062739d9130488b56d53c060c # stable (2026-07-16)
+      with:
+        toolchain: stable
+    - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+    - run: cargo test --locked
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: taiki-e/install-action@cb33e69fad06166ca28a42b2575e4dadabf62ee8 # v2.85.8
+      with:
+        tool: cargo-audit
+    - run: cargo audit
+
+  build:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint, test, audit]
+    strategy:
+      matrix:
+        include:
+        - { os: macos-latest, target: aarch64-apple-darwin, exe: serpula }
+        - { os: macos-latest, target: x86_64-apple-darwin, exe: serpula }
+        - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: serpula.exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: dtolnay/rust-toolchain@2c7215f132e9ebf062739d9130488b56d53c060c # stable (2026-07-16)
+      with:
+        toolchain: stable
+        targets: ${{ matrix.target }}
+    - run: cargo build --release --locked --target ${{ matrix.target }}
+    - shell: bash
       run: |
-        python3 -m unittest serpula -v
+        mkdir dist
+        cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" "dist/${{ matrix.exe }}"
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: serpula-${{ matrix.target }}
+        path: dist/${{ matrix.exe }}
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        path: artifacts
+    - name: Name the files after the target
+      run: |
+        mkdir dist
+        for dir in artifacts/serpula-*; do
+          target="${dir#artifacts/serpula-}"
+          for file in "$dir"/*; do
+            name="$(basename "$file")"
+            cp "$file" "dist/${name%.exe}-${target}${name#serpula}"
+          done
+        done
+        (cd dist && sha256sum * > SHA256SUMS)
+    - uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
+      with:
+        files: dist/*
+        fail_on_unmatched_files: true
