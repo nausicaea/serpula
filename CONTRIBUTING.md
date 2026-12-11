@@ -70,7 +70,8 @@ You can use `pipx run --spec commitizen cz commit` to write the message.
    git push --follow-tags
    ```
 
-CI builds the binaries for each tag and attaches them to a GitHub release.
+CI builds the binaries for each tag and attaches them to a GitHub release. CI also builds the binaries for
+each pull request and each push to `main`. Download them from the page of the workflow run in "Actions".
 
 ## Procedure: update restic
 
