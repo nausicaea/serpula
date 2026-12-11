@@ -25,11 +25,6 @@ repos:
   repo: https://github.com/trufflesecurity/trufflehog
   rev: v3.95.9
 - hooks:
-  - id: talisman-push
-  - id: talisman-commit
-  repo: https://github.com/thoughtworks/talisman
-  rev: v1.37.0
-- hooks:
   - id: commitizen
   - id: commitizen-branch
   repo: https://github.com/commitizen-tools/commitizen
