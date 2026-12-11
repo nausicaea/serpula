@@ -25,3 +25,4 @@ Then set the status of the old ADR to "Superseded by ADR-NNNN".
 | [0003](0003-development-workflow.md) | Use conventional commits, ASD-STE100 and shared rules for agents | Accepted |
 | [0004](0004-rust-for-macos-and-windows.md) | Write serpula in Rust for macOS and Windows | Accepted |
 | [0005](0005-serpula-manages-restic.md) | serpula installs and manages restic | Accepted |
+| [0006](0006-serpula-in-the-path.md) | Add the command `serpula` to the PATH | Proposed |

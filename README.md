@@ -65,6 +65,7 @@ The command `install` does these steps:
 
 - It copies serpula to its `bin` directory (see "Files"). After the installation, you can delete the
   downloaded file.
+- It adds the command `serpula` to the PATH (see "The command `serpula` in the PATH").
 - It downloads restic and examines the SHA-256 of the download.
 - It asks for `RESTIC_REPOSITORY` and `RESTIC_PASSWORD` if they are not in the secrets file.
 - It writes the scheduled jobs and starts them.
@@ -89,7 +90,7 @@ Then do these steps:
    serpula backup
    ```
 
-In these commands, `serpula` is the installed copy (see "Files"), or the downloaded file.
+If `install` tells you to open a new terminal, do this before you use the command `serpula`.
 
 To change the sources or the options, do the installation again. The command `install` replaces the
 scheduled jobs. It does not change a secrets file that exists. To use a new version of serpula, do the
@@ -97,7 +98,7 @@ installation again with the new file.
 
 ## Procedure: uninstall serpula
 
-1. Stop and remove the scheduled jobs, serpula and restic:
+1. Stop and remove the scheduled jobs, serpula, restic and the command `serpula` in the PATH:
 
    ```bash
    serpula uninstall
@@ -126,11 +127,12 @@ The Python version used the same paths, the same secrets file and the same launc
 
 | Command | Description |
 | --- | --- |
-| `serpula install [OPTIONS] SOURCE...` | Install serpula and restic. Write the scheduled jobs and start them. |
-| `serpula uninstall [--purge]` | Stop the scheduled jobs and remove them, serpula and restic. With `--purge`, also remove the secrets file, the cache and the logs. |
+| `serpula install [OPTIONS] SOURCE...` | Install serpula and restic. Add the command `serpula` to the PATH. Write the scheduled jobs and start them. |
+| `serpula uninstall [--purge]` | Stop the scheduled jobs and remove them, serpula, restic and the command `serpula` in the PATH. With `--purge`, also remove the secrets file, the cache and the logs. |
 | `serpula secret list` | Show the names of the secrets and if they have a value. |
 | `serpula secret set NAME` | Set a secret. serpula reads the value from the terminal or from stdin. |
 | `serpula RESTIC_ARGUMENTS...` | Start restic with the arguments and the secrets, for example `serpula snapshots`. Send a notification if restic fails. |
+| `serpula unlock` | Remove the stale locks from the repository (see "Repository locks"). |
 | `serpula help COMMAND` | Show all options of a command. |
 
 The options of `install`:
@@ -169,6 +171,23 @@ log, but it does not send a notification. The next backup tries the file again.
 To read locked files on Windows, restic must use a VSS snapshot (`--use-fs-snapshot`). VSS needs
 administrator rights. serpula does not use VSS.
 
+## Repository locks
+
+A restic command locks the repository while it operates. If the command stops before the end, for example
+when the computer goes to sleep, the lock stays in the repository. A lock is stale if it is older than 30
+minutes, or if its process on this computer stopped.
+
+If a lock stops restic (exit code 11), serpula starts `restic unlock` one time. `restic unlock` removes only
+the stale locks. Then serpula starts the restic command again. serpula does this for the scheduled jobs and
+for the commands that you start. If restic stops again with exit code 11, a different restic process
+operates on the repository. serpula then sends a notification.
+
+To remove the stale locks manually, use this command:
+
+```bash
+serpula unlock
+```
+
 ## Schedule
 
 | Job | restic command | Time |
@@ -189,6 +208,21 @@ Each job writes the restic output to `JOB.stdout.log` and `JOB.stderr.log` in th
 "Files"). Before a job starts, serpula examines the size of its log files. If a log file is larger than
 10 MiB, serpula compresses it to `JOB.stdout.log.1.gz`, and so on. serpula keeps 5 compressed files for
 each log file and deletes older files.
+
+## The command `serpula` in the PATH
+
+The command `install` adds the command `serpula` to the PATH (ADR-0006). You do not need administrator
+rights.
+
+- macOS: serpula makes the symbolic link `~/.local/bin/serpula` to the installed copy. If `~/.local/bin` is
+  not in the PATH, serpula adds three lines to `~/.zprofile` (zsh) or to the login profile of bash. The
+  lines start with `# serpula: begin`. For a different shell, add `~/.local/bin` to the PATH manually.
+- Windows: serpula writes `DATA\path\serpula.cmd`. This file starts the installed copy. serpula adds
+  `DATA\path` to the end of the PATH of the user.
+
+serpula does not replace a file `~/.local/bin/serpula` that it did not write. The command `uninstall`
+removes the link or the file and the change to the PATH. On macOS, `uninstall` keeps the lines in the login
+profile if `~/.local/bin` contains other files.
 
 ## Configuration
 
@@ -214,6 +248,7 @@ Use `serpula secret set` to change a secret. On macOS, you can also edit the sec
 | --- | --- | --- |
 | `~/Library/Application Support/net.nausicaea.serpula/` | `%LOCALAPPDATA%\net.nausicaea.serpula\` | The data directory. Below, `DATA`. |
 | `DATA/bin/` | `DATA\bin\` | serpula and restic. |
+| `~/.local/bin/serpula` | `DATA\path\serpula.cmd` | The command `serpula` in the PATH. |
 | `DATA/secrets/env` | `DATA\secrets\env` | The secrets file. macOS: mode `0600`. Windows: encrypted with DPAPI. |
 | `DATA/serpula.lock` | `DATA\serpula.lock` | The lock file. Only one restic command runs at a time. |
 | `~/Library/Caches/net.nausicaea.serpula/` | `DATA\cache\` | The restic cache. |
