@@ -3,13 +3,42 @@
     "extends": [
         "config:recommended"
     ],
-    "assignees": ["nausicaea"],
+    "assignees": [
+        "nausicaea"
+    ],
     "packageRules": [
         {
             "minimumReleaseAge": "7d",
             "matchPackageNames": [
                 "*"
             ]
+        },
+        {
+            "matchDatasources": [
+                "github-releases"
+            ],
+            "matchPackageNames": [
+                "restic/restic"
+            ],
+            "prBodyNotes": [
+                "The renovate-hashes workflow adds a commit with the new SHA-256 values of the restic release files and starts CI. Merge only if that commit is present and CI is green."
+            ]
+        }
+    ],
+    "gitIgnoredAuthors": [
+        "41898282+github-actions[bot]@users.noreply.github.com"
+    ],
+    "customManagers": [
+        {
+            "description": "The restic version in src/restic.rs. .github/workflows/renovate-hashes.yml updates the SHA-256 values.",
+            "customType": "regex",
+            "managerFilePatterns": [
+                "/^src/restic\\.rs$/"
+            ],
+            "matchStrings": [
+                "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+pub const VERSION: &str = \"(?<currentValue>[^\"]+)\";"
+            ],
+            "extractVersionTemplate": "^v(?<version>.*)$"
         }
     ]
 }

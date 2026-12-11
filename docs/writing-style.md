@@ -7,7 +7,7 @@ These are the most important rules for this project.
 
 1. Use the approved words of the STE dictionary when possible.
 2. Use one word for one meaning. For example, always use "snapshot", not "backup copy" or "version".
-3. Use technical names (for example "restic", "launchd", "ntfy") without change.
+3. Use technical names (for example "restic", "launchd", "Task Scheduler", "ntfy") without change.
 4. Do not use phrasal verbs ("set up" → "prepare", "find out" → "examine").
 
 ## Sentences
@@ -30,7 +30,9 @@ These are the most important rules for this project.
 
 | Term | Meaning |
 | --- | --- |
-| Launchd agent | A plist file in `~/Library/LaunchAgents` that starts serpula on a schedule. |
+| Launchd agent | A plist file in `~/Library/LaunchAgents` that starts serpula on a schedule (macOS). |
+| Scheduled job | A launchd agent or a Task Scheduler task that starts serpula on a schedule. |
+| Task | A Task Scheduler task in the folder `\net.nausicaea.serpula` (Windows). |
 | Secrets file | The file with the restic password, the access keys and the ntfy topic. |
 | Snapshot | One backup in the restic repository. |
 | Topic | The name of the ntfy channel that gets the notifications. |

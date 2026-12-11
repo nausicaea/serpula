@@ -1,6 +1,0 @@
-fileignoreconfig:
-- filename: .github/workflows/ci.yml
-  checksum: 6213f8398c267c76fb0e1865f081bd5a338d6da97d2a1fd1f4e3bab822722b3c
-- filename: serpula.py
-  checksum: 8aaeb87c1c9f91f56ecb2961057fc2586ffa858c8c6dd1b776f3eb0bfe4f4d4c
-version: "1.0"

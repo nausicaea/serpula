@@ -21,5 +21,7 @@ Then set the status of the old ADR to "Superseded by ADR-NNNN".
 | ADR | Title | Status |
 | --- | --- | --- |
 | [0001](0001-record-architecture-decisions.md) | Record the architecture decisions | Accepted |
-| [0002](0002-one-python-file.md) | Make serpula one Python file with no dependencies | Accepted |
+| [0002](0002-one-python-file.md) | Make serpula one Python file with no dependencies | Superseded by ADR-0004 |
 | [0003](0003-development-workflow.md) | Use conventional commits, ASD-STE100 and shared rules for agents | Accepted |
+| [0004](0004-rust-for-macos-and-windows.md) | Write serpula in Rust for macOS and Windows | Proposed |
+| [0005](0005-serpula-manages-restic.md) | serpula installs and manages restic | Proposed |

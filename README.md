@@ -1,10 +1,10 @@
 # serpula
 
-serpula starts [restic](https://restic.net/) on a schedule on macOS. When a restic command fails, serpula
-sends a notification to an [ntfy](https://ntfy.sh/) topic.
+serpula starts [restic](https://restic.net/) on a schedule on macOS and Windows. When a restic command
+fails, serpula sends a notification to an [ntfy](https://ntfy.sh/) topic.
 
-serpula is one Python file with no dependencies (ADR-0002). The command `install` writes three launchd
-agents: backup, forget and check.
+serpula is one binary (ADR-0004). It installs restic itself (ADR-0005). The command `install` starts three
+scheduled jobs: backup, forget and check.
 
 > [!NOTE]
 > **Claude wrote a large part of this project.** Claude is an AI model from Anthropic. Claude wrote
@@ -12,65 +12,134 @@ agents: backup, forget and check.
 > changed the results and merged the changes.
 >
 > - Model: Claude (through Claude Code). Claude Opus 5.5 (`claude-opus-5-5`) wrote the documentation.
-> - Development time: 2026-08-02 to 2026-08-17
+> - Development time: 2026-08-02 to 2026-12-11
 
 ## Requirements
 
-- macOS. serpula uses launchd and the macOS directories in `~/Library`.
-- Python 3.9 or later.
-- restic in the `PATH`.
+- macOS (Apple silicon or Intel), or Windows 11 (x86-64 or ARM).
 - A restic repository.
+- Internet access during the installation. serpula downloads restic from GitHub.
 
-## Procedure: install serpula
+You do not install restic. serpula installs restic in its own directory.
 
-1. Copy `serpula.py` to a permanent location, for example `~/.local/bin/serpula.py`. The launchd agents
-   contain this path. If you move the file, do the installation again.
-2. Make the file executable:
+## Procedure: install serpula on macOS
 
-   ```bash
-   chmod +x ~/.local/bin/serpula.py
-   ```
-
-3. Write the launchd agents. Give the files and folders for the backup:
+1. Download `serpula-aarch64-apple-darwin` (Apple silicon) or `serpula-x86_64-apple-darwin` (Intel) from
+   the latest release.
+2. Make the file executable. Remove the quarantine attribute, because the binary has no signature:
 
    ```bash
-   ~/.local/bin/serpula.py install ~/Documents ~/Pictures
-   ```
-
-4. Open the secrets file `~/Library/Application Support/net.nausicaea.serpula/secrets/env`. Write the values
-   of `RESTIC_REPOSITORY` and `RESTIC_PASSWORD`. For an S3 repository, also write the AWS values.
-5. Subscribe to the ntfy topic in the ntfy app. The topic is the value of `NTFY_TOPIC` in the secrets file.
-6. Load each launchd agent:
-
-   ```bash
-   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/net.nausicaea.serpula.backup.plist
+   chmod +x ~/Downloads/serpula-aarch64-apple-darwin
    ```
 
    ```bash
-   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/net.nausicaea.serpula.forget.plist
+   xattr -d com.apple.quarantine ~/Downloads/serpula-aarch64-apple-darwin
+   ```
+
+3. Install serpula. Give the files and folders for the backup:
+
+   ```bash
+   ~/Downloads/serpula-aarch64-apple-darwin install ~/Documents ~/Pictures
+   ```
+
+4. Do the steps in "Procedure: complete the installation".
+
+## Procedure: install serpula on Windows
+
+1. Download `serpula-x86_64-pc-windows-msvc.exe` from the latest release. Use this file also on Windows
+   on ARM.
+2. Open PowerShell or Command Prompt. You do not need administrator rights.
+3. Install serpula. Give the files and folders for the backup:
+
+   ```powershell
+   .\Downloads\serpula-x86_64-pc-windows-msvc.exe install $HOME\Documents $HOME\Pictures
+   ```
+
+4. If Windows SmartScreen shows a warning, select "More info" and then "Run anyway". The binary has no
+   signature.
+5. Do the steps in "Procedure: complete the installation".
+
+## Procedure: complete the installation
+
+The command `install` does these steps:
+
+- It copies serpula to its `bin` directory (see "Files"). After the installation, you can delete the
+  downloaded file.
+- It downloads restic and examines the SHA-256 of the download.
+- It asks for `RESTIC_REPOSITORY` and `RESTIC_PASSWORD` if they are not in the secrets file.
+- It writes the scheduled jobs and starts them.
+- It shows the ntfy topic.
+
+Then do these steps:
+
+1. For an S3 repository, set the access keys:
+
+   ```bash
+   serpula secret set AWS_ACCESS_KEY_ID
    ```
 
    ```bash
-   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/net.nausicaea.serpula.check.plist
+   serpula secret set AWS_SECRET_ACCESS_KEY
    ```
 
-The command `install` does not overwrite a secrets file that exists.
+2. Subscribe to the ntfy topic in the ntfy app.
+3. Do a first backup to examine the configuration:
+
+   ```bash
+   serpula backup
+   ```
+
+In these commands, `serpula` is the installed copy (see "Files"), or the downloaded file.
+
+To change the sources or the options, do the installation again. The command `install` replaces the
+scheduled jobs. It does not change a secrets file that exists. To use a new version of serpula, do the
+installation again with the new file.
+
+## Procedure: uninstall serpula
+
+1. Stop and remove the scheduled jobs, serpula and restic:
+
+   ```bash
+   serpula uninstall
+   ```
+
+2. Optional: also remove the secrets file, the cache and the logs.
+
+   > [!WARNING]
+   > The secrets file contains the password of the repository. Without the password, you cannot restore a
+   > snapshot. Keep a copy of the password before you remove the file.
+
+   ```bash
+   serpula uninstall --purge
+   ```
+
+The command `uninstall` does not change the restic repository.
+
+## Procedure: change from the Python version
+
+The Python version used the same paths, the same secrets file and the same launchd labels.
+
+1. Do the installation on macOS. The command `install` replaces the launchd agents.
+2. Delete `serpula.py`.
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
-| `serpula.py install [OPTIONS] SOURCE...` | Write the launchd agents. Make the directories and the secrets file if necessary. |
-| `serpula.py RESTIC_ARGUMENTS...` | Start restic with the arguments and the secrets. Send a notification if restic fails. |
-| `serpula.py install --help` | Show all options of `install`. |
+| `serpula install [OPTIONS] SOURCE...` | Install serpula and restic. Write the scheduled jobs and start them. |
+| `serpula uninstall [--purge]` | Stop the scheduled jobs and remove them, serpula and restic. With `--purge`, also remove the secrets file, the cache and the logs. |
+| `serpula secret list` | Show the names of the secrets and if they have a value. |
+| `serpula secret set NAME` | Set a secret. serpula reads the value from the terminal or from stdin. |
+| `serpula RESTIC_ARGUMENTS...` | Start restic with the arguments and the secrets, for example `serpula snapshots`. Send a notification if restic fails. |
+| `serpula help COMMAND` | Show all options of a command. |
 
 The options of `install`:
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `-D`, `--destination` | `~/Library/LaunchAgents` | Directory for the launchd agents. |
 | `-t`, `--tag` | The host name | Tag for the snapshots. You can use this option more than once. |
 | `--no-exclude-caches` | Off | Also back up the directories that contain a `CACHEDIR.TAG` file. |
+| `--no-default-excludes` | Off | Do not use the default excludes (see "Default excludes"). |
 | `-e`, `--exclude` | None | Pattern to exclude from the backup. You can use this option more than once. |
 | `-H`, `--keep-hourly` | `24` | Number of hourly snapshots to keep. |
 | `-d`, `--keep-daily` | `14` | Number of daily snapshots to keep. |
@@ -79,20 +148,51 @@ The options of `install`:
 | `-y`, `--keep-yearly` | `10` | Number of yearly snapshots to keep. |
 | `--read-data-subset` | `10%` | Part of the data packs that `restic check` reads. |
 
+## Default excludes
+
+serpula excludes caches, temporary files and files that the operating system locks. The list is in
+`default_excludes` in `src/job.rs`.
+
+- macOS: `~/.Trash`, `~/Library/Caches`, `~/Library/Logs`, the caches of the app containers and
+  `.DS_Store`.
+- Windows: the registry files of the user (`NTUSER.DAT`, `UsrClass.dat`), the system files of a drive (for
+  example `pagefile.sys`), `%LOCALAPPDATA%\Temp` and the caches of Windows, Edge, Chrome and Firefox. On
+  Windows, the patterns ignore the case. serpula also gives `--exclude-cloud-files`, so that restic does
+  not download the OneDrive files that are only in the cloud.
+
+## Locked files
+
+Some programs lock their files while they operate, for example Outlook. restic cannot read a locked file.
+restic then makes the snapshot without the file and stops with exit code 3. serpula writes a warning to the
+log, but it does not send a notification. The next backup tries the file again.
+
+To read locked files on Windows, restic must use a VSS snapshot (`--use-fs-snapshot`). VSS needs
+administrator rights. serpula does not use VSS.
+
 ## Schedule
 
-| Agent | restic command | Time |
+| Job | restic command | Time |
 | --- | --- | --- |
-| `net.nausicaea.serpula.backup` | `backup` | Each hour. |
-| `net.nausicaea.serpula.forget` | `forget --prune` | Each Sunday at 03:30. |
-| `net.nausicaea.serpula.check` | `check` | Each day at 02:00. |
+| `backup` | `backup` | Each hour. |
+| `forget` | `forget --prune` | Each Sunday at 03:30. |
+| `check` | `check` | Each day at 02:00. |
 
-To change a time, edit the plist file. Then load the agent again with `launchctl bootout` and
-`launchctl bootstrap`. The next `install` overwrites your change.
+On macOS, the launchd labels are `net.nausicaea.serpula.backup`, `.forget` and `.check`. On Windows, the
+tasks are in the Task Scheduler folder `\net.nausicaea.serpula`. On Windows, a task runs only when the user
+is logged on. If the computer was off at the time of a task, the task runs as soon as possible.
+
+To change a time, edit the scheduled job. The next `install` overwrites your change.
+
+## Logs
+
+Each job writes the restic output to `JOB.stdout.log` and `JOB.stderr.log` in the log directory (see
+"Files"). Before a job starts, serpula examines the size of its log files. If a log file is larger than
+10 MiB, serpula compresses it to `JOB.stdout.log.1.gz`, and so on. serpula keeps 5 compressed files for
+each log file and deletes older files.
 
 ## Configuration
 
-The secrets file contains `NAME=VALUE` lines. serpula gives only these variables to restic:
+serpula gives only these secrets to restic:
 
 | Variable | Description |
 | --- | --- |
@@ -105,15 +205,20 @@ The secrets file also contains `NTFY_TOPIC`, the ntfy topic for the notification
 topic, serpula makes a random topic and writes it to the file. The environment variable `NTFY_TOPIC` has
 priority over the file. serpula sends the notifications to `ntfy.sh`.
 
+Use `serpula secret set` to change a secret. On macOS, you can also edit the secrets file. It contains
+`NAME=VALUE` lines. On Windows, the file is encrypted (DPAPI), so you cannot edit it.
+
 ## Files
 
-| Path | Contents |
-| --- | --- |
-| `~/Library/Application Support/net.nausicaea.serpula/secrets/env` | The secrets file (mode `0600`). |
-| `~/Library/Application Support/net.nausicaea.serpula/serpula.lock` | The lock file. Only one restic command runs at a time. |
-| `~/Library/Caches/net.nausicaea.serpula/` | The restic cache. |
-| `~/Library/Logs/net.nausicaea.serpula/` | The output of the launchd agents. |
-| `~/Library/LaunchAgents/net.nausicaea.serpula.*.plist` | The launchd agents. |
+| macOS | Windows | Contents |
+| --- | --- | --- |
+| `~/Library/Application Support/net.nausicaea.serpula/` | `%LOCALAPPDATA%\net.nausicaea.serpula\` | The data directory. Below, `DATA`. |
+| `DATA/bin/` | `DATA\bin\` | serpula and restic. |
+| `DATA/secrets/env` | `DATA\secrets\env` | The secrets file. macOS: mode `0600`. Windows: encrypted with DPAPI. |
+| `DATA/serpula.lock` | `DATA\serpula.lock` | The lock file. Only one restic command runs at a time. |
+| `~/Library/Caches/net.nausicaea.serpula/` | `DATA\cache\` | The restic cache. |
+| `~/Library/Logs/net.nausicaea.serpula/` | `DATA\logs\` | The output of the scheduled jobs (see "Logs"). |
+| `~/Library/LaunchAgents/net.nausicaea.serpula.*.plist` | Task Scheduler | The scheduled jobs. |
 
 ## Documentation
 
