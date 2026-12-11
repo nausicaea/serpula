@@ -1,6 +1,6 @@
 //! The restic binary that serpula manages, and the restic commands.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
@@ -10,10 +10,20 @@ use sha2::{Digest, Sha256};
 use ureq::Agent;
 
 use crate::context::{Context, Platform};
-use crate::secrets;
+use crate::{log, secrets};
 
-/// The restic version that serpula installs. To change it, see CONTRIBUTING.md.
+/// The restic version that serpula installs. Renovate updates it. The workflow
+/// `.github/workflows/renovate-hashes.yml` then updates the SHA-256 values below (CONTRIBUTING.md).
+// renovate: datasource=github-releases depName=restic/restic
 pub const VERSION: &str = "0.20.0";
+
+/// The SHA-256 values of the release files of `VERSION`.
+const SHA256_DARWIN_ARM64: &str =
+    "0962c515acd9fb6937a658e9d8505200f72a6a0c6a2d334c0290b8002377dfb7";
+const SHA256_DARWIN_AMD64: &str =
+    "21f0070ef2bc6f3da2e33c070628e3e026e5237ba5fcddb1f9e0e8cabdd809d5";
+const SHA256_WINDOWS_AMD64: &str =
+    "bba9061c3dce081701ab353ec8cb73a78be73b71a538aad560f2d1067602b7fe";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Archive {
@@ -32,21 +42,11 @@ pub struct Asset {
 /// on ARM runs the x86-64 release with emulation.
 pub fn asset(platform: Platform, arch: &str) -> Result<Asset> {
     let (target, sha256, archive) = match (platform, arch) {
-        (Platform::MacOs, "aarch64") => (
-            "darwin_arm64.bz2",
-            "0962c515acd9fb6937a658e9d8505200f72a6a0c6a2d334c0290b8002377dfb7",
-            Archive::Bzip2,
-        ),
-        (Platform::MacOs, "x86_64") => (
-            "darwin_amd64.bz2",
-            "21f0070ef2bc6f3da2e33c070628e3e026e5237ba5fcddb1f9e0e8cabdd809d5",
-            Archive::Bzip2,
-        ),
-        (Platform::Windows, "x86_64" | "aarch64") => (
-            "windows_amd64.zip",
-            "bba9061c3dce081701ab353ec8cb73a78be73b71a538aad560f2d1067602b7fe",
-            Archive::Zip,
-        ),
+        (Platform::MacOs, "aarch64") => ("darwin_arm64.bz2", SHA256_DARWIN_ARM64, Archive::Bzip2),
+        (Platform::MacOs, "x86_64") => ("darwin_amd64.bz2", SHA256_DARWIN_AMD64, Archive::Bzip2),
+        (Platform::Windows, "x86_64" | "aarch64") => {
+            ("windows_amd64.zip", SHA256_WINDOWS_AMD64, Archive::Zip)
+        }
         _ => bail!("restic has no release for {platform:?} on {arch}"),
     };
     Ok(Asset {
@@ -152,25 +152,6 @@ pub enum Output {
     Log,
 }
 
-/// A log file that is larger than this gets the extension `.old`. serpula deletes the previous `.old`.
-const MAX_LOG_BYTES: u64 = 10 * 1024 * 1024;
-
-pub fn open_log(ctx: &Context, name: &str, stream: &str) -> Result<File> {
-    fs::create_dir_all(&ctx.log_dir)?;
-    let path = ctx.log_file(name, stream);
-    if fs::metadata(&path)
-        .map(|m| m.len() > MAX_LOG_BYTES)
-        .unwrap_or(false)
-    {
-        let _ = fs::rename(&path, path.with_extension("log.old"));
-    }
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-        .with_context(|| format!("Cannot open {}", path.display()))
-}
-
 /// Start restic with the secrets. Only one restic command of serpula runs at a time.
 pub fn run(ctx: &Context, agent: &Agent, args: &[String], output: Output) -> Result<ExitStatus> {
     ctx.ensure_directories()?;
@@ -185,8 +166,8 @@ pub fn run(ctx: &Context, agent: &Agent, args: &[String], output: Output) -> Res
     if output == Output::Log {
         let name = args.first().map(String::as_str).unwrap_or("restic");
         cmd.stdin(Stdio::null())
-            .stdout(open_log(ctx, name, "stdout")?)
-            .stderr(open_log(ctx, name, "stderr")?);
+            .stdout(log::rotate_and_open(ctx, name, "stdout")?)
+            .stderr(log::rotate_and_open(ctx, name, "stderr")?);
     }
     let status = cmd.status().context("Cannot start restic")?;
     Ok(status)
@@ -240,22 +221,5 @@ mod tests {
             w.finish().unwrap();
         }
         assert_eq!(extract(Archive::Zip, buf.get_ref()).unwrap(), b"binary");
-    }
-
-    #[test]
-    fn open_log_rotates_large_files() {
-        let tmp = tempfile::tempdir().unwrap();
-        let ctx = Context::new(
-            Platform::MacOs,
-            tmp.path().into(),
-            tmp.path().into(),
-            "h".into(),
-        );
-        let path = ctx.log_file("backup", "stdout");
-        fs::create_dir_all(&ctx.log_dir).unwrap();
-        fs::write(&path, vec![0u8; (MAX_LOG_BYTES + 1) as usize]).unwrap();
-        open_log(&ctx, "backup", "stdout").unwrap();
-        assert_eq!(fs::metadata(&path).unwrap().len(), 0);
-        assert!(path.with_extension("log.old").exists());
     }
 }

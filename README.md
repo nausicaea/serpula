@@ -183,6 +183,13 @@ is logged on. If the computer was off at the time of a task, the task runs as so
 
 To change a time, edit the scheduled job. The next `install` overwrites your change.
 
+## Logs
+
+Each job writes the restic output to `JOB.stdout.log` and `JOB.stderr.log` in the log directory (see
+"Files"). Before a job starts, serpula examines the size of its log files. If a log file is larger than
+10 MiB, serpula compresses it to `JOB.stdout.log.1.gz`, and so on. serpula keeps 5 compressed files for
+each log file and deletes older files.
+
 ## Configuration
 
 serpula gives only these secrets to restic:
@@ -210,7 +217,7 @@ Use `serpula secret set` to change a secret. On macOS, you can also edit the sec
 | `DATA/secrets/env` | `DATA\secrets\env` | The secrets file. macOS: mode `0600`. Windows: encrypted with DPAPI. |
 | `DATA/serpula.lock` | `DATA\serpula.lock` | The lock file. Only one restic command runs at a time. |
 | `~/Library/Caches/net.nausicaea.serpula/` | `DATA\cache\` | The restic cache. |
-| `~/Library/Logs/net.nausicaea.serpula/` | `DATA\logs\` | The output of the scheduled jobs. A log file larger than 10 MiB gets the extension `.old`. |
+| `~/Library/Logs/net.nausicaea.serpula/` | `DATA\logs\` | The output of the scheduled jobs (see "Logs"). |
 | `~/Library/LaunchAgents/net.nausicaea.serpula.*.plist` | Task Scheduler | The scheduled jobs. |
 
 ## Documentation

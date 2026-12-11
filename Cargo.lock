@@ -631,6 +631,7 @@ dependencies = [
  "anyhow",
  "bzip2",
  "clap",
+ "flate2",
  "getrandom",
  "libc",
  "rpassword",

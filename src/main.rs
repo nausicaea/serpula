@@ -3,6 +3,7 @@
 
 mod context;
 mod job;
+mod log;
 mod notify;
 mod restic;
 mod scheduler;
@@ -137,7 +138,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
 fn report(ctx: &Context, output: Output, name: &str, message: &str) {
     eprintln!("{message}");
     if output == Output::Log
-        && let Ok(mut f) = restic::open_log(ctx, name, "stderr")
+        && let Ok(mut f) = log::open(ctx, name, "stderr")
     {
         let _ = writeln!(f, "serpula: {message}");
     }

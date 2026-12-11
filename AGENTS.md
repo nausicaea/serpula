@@ -23,6 +23,8 @@ repeat them.
 | `src/restic.rs` | The download of restic and the restic commands. |
 | `src/secrets.rs` | The secrets file, DPAPI and the environment of restic. |
 | `src/notify.rs` | The ntfy notifications. |
+| `src/log.rs` | The log files and their rotation. |
+| `scripts/update-restic-hashes.sh` | Calculates the SHA-256 values of a new restic release (CONTRIBUTING.md). |
 
 Each file contains its unit tests.
 
