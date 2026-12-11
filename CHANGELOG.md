@@ -1,3 +1,14 @@
+## v0.2.0 (2026-12-11)
+
+### BREAKING CHANGE
+
+- serpula.py is removed. The install option --destination
+is removed. restic in the PATH is not used.
+
+### Feat
+
+- rewrite serpula in Rust for macOS and Windows (#16)
+
 ## v0.1.0 (2026-10-17)
 
 ### Feat
