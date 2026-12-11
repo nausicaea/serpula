@@ -233,9 +233,11 @@ mod tests {
 
     #[test]
     fn macos_default_excludes() {
-        let e = default_excludes(&test_macos());
-        assert!(e.contains(&"--exclude=/Users/u/.Trash".to_string()));
-        assert!(e.contains(&"--exclude=/Users/u/Library/Caches".to_string()));
+        let c = test_macos();
+        let e = default_excludes(&c);
+        let arg = |p: PathBuf| format!("--exclude={}", p.display());
+        assert!(e.contains(&arg(c.home.join(".Trash"))));
+        assert!(e.contains(&arg(c.app_data.join("Caches"))));
         assert!(e.iter().all(|a| a.starts_with("--exclude=")));
     }
 
