@@ -45,6 +45,8 @@ pub struct Context {
     pub host_name: String,
     pub data_dir: PathBuf,
     pub bin_dir: PathBuf,
+    /// The directory in the PATH of the user that contains the command `serpula` (ADR-0006).
+    pub command_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub log_dir: PathBuf,
     pub lock_file: PathBuf,
@@ -65,12 +67,17 @@ impl Context {
                 (base.clone(), base.join("cache"), base.join("logs"))
             }
         };
+        let command_dir = match platform {
+            Platform::MacOs => home.join(".local").join("bin"),
+            Platform::Windows => data_dir.join("path"),
+        };
         Context {
             platform,
             home,
             app_data,
             host_name,
             bin_dir: data_dir.join("bin"),
+            command_dir,
             lock_file: data_dir.join("serpula.lock"),
             secrets_file: data_dir.join("secrets").join("env"),
             data_dir,
@@ -96,6 +103,15 @@ impl Context {
     pub fn serpula_exe(&self) -> PathBuf {
         self.bin_dir
             .join(format!("serpula{}", self.platform.exe_suffix()))
+    }
+
+    /// The command `serpula` in the PATH. On macOS, a symbolic link to `serpula_exe`. On Windows, a
+    /// command script that starts `serpula_exe`.
+    pub fn command_file(&self) -> PathBuf {
+        match self.platform {
+            Platform::MacOs => self.command_dir.join("serpula"),
+            Platform::Windows => self.command_dir.join("serpula.cmd"),
+        }
     }
 
     /// The location of the restic binary that serpula manages.
@@ -187,6 +203,10 @@ mod tests {
         assert_eq!(c.secrets_file, support.join("secrets").join("env"));
         assert_eq!(c.restic_exe(), support.join("bin").join("restic"));
         assert_eq!(c.serpula_exe(), support.join("bin").join("serpula"));
+        assert_eq!(
+            c.command_file(),
+            PathBuf::from("/Users/u/.local/bin/serpula")
+        );
     }
 
     #[test]
@@ -198,6 +218,7 @@ mod tests {
         assert_eq!(c.log_dir, base.join("logs"));
         assert_eq!(c.restic_exe(), base.join("bin").join("restic.exe"));
         assert_eq!(c.serpula_exe(), base.join("bin").join("serpula.exe"));
+        assert_eq!(c.command_file(), base.join("path").join("serpula.cmd"));
     }
 
     #[test]

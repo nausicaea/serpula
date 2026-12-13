@@ -57,8 +57,9 @@ jobs:
         tool: cargo-audit
     - run: cargo audit
 
+  # Each pull request, each push to main and each tag builds the binaries. Download them from the page of the
+  # workflow run. Only a tag makes a release.
   build:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: [lint, test, audit]
     strategy:
       matrix:
@@ -84,6 +85,7 @@ jobs:
         path: dist/${{ matrix.exe }}
 
   release:
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:

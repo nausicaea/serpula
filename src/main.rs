@@ -8,11 +8,12 @@ mod notify;
 mod restic;
 mod scheduler;
 mod secrets;
+mod user_path;
 
 use std::fs;
 use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{ExitCode, ExitStatus};
 
 use anyhow::{Context as _, Result, bail};
 use clap::{Args, Parser, Subcommand};
@@ -38,9 +39,9 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Cmd {
-    /// Install serpula and restic, and start the scheduled jobs.
+    /// Install serpula and restic, add the command `serpula` to the PATH, and start the scheduled jobs.
     Install(InstallArgs),
-    /// Stop the scheduled jobs and remove them, serpula and restic.
+    /// Stop the scheduled jobs and remove them, serpula, restic and the command `serpula` in the PATH.
     Uninstall {
         /// Also remove the secrets file, the cache and the logs.
         #[arg(long)]
@@ -144,9 +145,46 @@ fn report(ctx: &Context, output: Output, name: &str, message: &str) {
     }
 }
 
+/// restic exit code 11: restic cannot lock the repository.
+const EXIT_LOCKED: i32 = 11;
+
+/// Start restic. If a lock stops restic, remove the stale locks with `restic unlock` and start restic
+/// again one time. A lock is stale if it is older than 30 minutes, or if its process on this computer
+/// stopped. `restic unlock` does not remove the locks of restic processes that operate.
+fn run_with_unlock(
+    mut run: impl FnMut(&[String]) -> Result<ExitStatus>,
+    args: &[String],
+    mut report: impl FnMut(&str),
+) -> Result<ExitStatus> {
+    let status = run(args)?;
+    if status.code() != Some(EXIT_LOCKED) {
+        return Ok(status);
+    }
+    report("The repository is locked. serpula removes the stale locks and starts restic again.");
+    match run(&["unlock".to_string()]) {
+        Ok(s) if s.success() => run(args),
+        Ok(s) => {
+            report(&format!(
+                "restic unlock exited with code {}",
+                s.code().unwrap_or(1)
+            ));
+            Ok(status)
+        }
+        Err(e) => {
+            report(&format!("Error: {e:#}"));
+            Ok(status)
+        }
+    }
+}
+
 fn cmd_restic(ctx: &Context, agent: &Agent, args: &[String], output: Output) -> Result<ExitCode> {
     let sub = args.first().map(String::as_str).unwrap_or("restic");
-    let (message, code) = match restic::run(ctx, agent, args, output) {
+    let result = run_with_unlock(
+        |a| restic::run(ctx, agent, a, output),
+        args,
+        |m| report(ctx, output, sub, m),
+    );
+    let (message, code) = match result {
         Ok(status) if status.success() => return Ok(ExitCode::SUCCESS),
         // Exit code 3: restic made the snapshot, but could not read some files. This is usual for files
         // that other programs lock. It is not a failure of the backup.
@@ -158,7 +196,10 @@ fn cmd_restic(ctx: &Context, agent: &Agent, args: &[String], output: Output) -> 
         }
         Ok(status) => {
             let code = status.code().unwrap_or(1).clamp(1, 255);
-            let message = format!("restic exited with code {code}");
+            let mut message = format!("restic exited with code {code}");
+            if code == EXIT_LOCKED {
+                message.push_str(". A different restic process locks the repository");
+            }
             report(ctx, output, sub, &message);
             (message, code as u8)
         }
@@ -215,6 +256,15 @@ fn cmd_install(ctx: &Context, agent: &Agent, a: InstallArgs) -> Result<()> {
         "serpula installed restic {} and started the jobs: backup, forget and check.",
         restic::VERSION
     );
+    // The jobs do not need the command in the PATH. Thus a failure here is only a warning.
+    match user_path::install(ctx) {
+        Ok(false) => println!("You can use the command `serpula` now."),
+        Ok(true) => println!("Open a new terminal to use the command `serpula`."),
+        Err(e) => println!(
+            "Warning: serpula cannot add the command `serpula` to the PATH: {e:#}. Use {}.",
+            exe.display()
+        ),
+    }
     println!("Subscribe to this ntfy topic to get the notifications: {topic}");
     let missing = secrets::missing_required(&secrets::load(ctx)?);
     if !missing.is_empty() {
@@ -323,6 +373,9 @@ fn cmd_secret_set(ctx: &Context, name: &str) -> Result<()> {
 fn cmd_uninstall(ctx: &Context, purge: bool) -> Result<()> {
     scheduler::for_platform(ctx.platform).uninstall(ctx)?;
     println!("serpula stopped and removed the scheduled jobs.");
+    if let Err(e) = user_path::uninstall(ctx) {
+        println!("Warning: serpula cannot remove the command `serpula` from the PATH: {e:#}");
+    }
     let mut remaining = Vec::new();
     let mut remove = |path: &Path, is_dir: bool| {
         let result = if is_dir {
@@ -385,6 +438,54 @@ mod tests {
             Cmd::Job { args } => assert_eq!(args, ["backup", "--json", "/src"]),
             c => panic!("unexpected {c:?}"),
         }
+    }
+
+    #[cfg(unix)]
+    fn status(code: i32) -> ExitStatus {
+        std::os::unix::process::ExitStatusExt::from_raw(code << 8)
+    }
+
+    #[cfg(windows)]
+    fn status(code: i32) -> ExitStatus {
+        std::os::windows::process::ExitStatusExt::from_raw(code as u32)
+    }
+
+    /// Start `run_with_unlock` with restic exit codes in sequence. Return the final exit code and the
+    /// commands.
+    fn unlock_sequence(codes: &[i32]) -> (Option<i32>, Vec<String>) {
+        let mut calls = Vec::new();
+        let mut codes = codes.iter();
+        let args = vec!["backup".to_string(), "/src".to_string()];
+        let s = run_with_unlock(
+            |a| {
+                calls.push(a.join(" "));
+                Ok(status(*codes.next().unwrap()))
+            },
+            &args,
+            |_| {},
+        )
+        .unwrap();
+        (s.code(), calls)
+    }
+
+    #[test]
+    fn a_lock_starts_unlock_and_one_more_try() {
+        assert_eq!(unlock_sequence(&[0]), (Some(0), vec!["backup /src".into()]));
+        assert_eq!(
+            unlock_sequence(&[11, 0, 0]),
+            (
+                Some(0),
+                vec!["backup /src".into(), "unlock".into(), "backup /src".into()]
+            )
+        );
+        // A second lock is not stale. serpula does not try again.
+        assert_eq!(unlock_sequence(&[11, 0, 11]).0, Some(11));
+        // If unlock fails, serpula gives the first exit code.
+        assert_eq!(
+            unlock_sequence(&[11, 1]),
+            (Some(11), vec!["backup /src".into(), "unlock".into()])
+        );
+        assert_eq!(unlock_sequence(&[1]).1.len(), 1);
     }
 
     #[test]
