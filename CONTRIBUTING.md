@@ -10,7 +10,8 @@
    pipx run pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
    ```
 
-You do not need macOS, Windows or restic for the tests. To examine the code of the other platforms, add
+You do not need macOS, Windows, systemd or restic for the tests. On Linux, the build needs the OpenSSL
+development files, for example the package `libssl-dev`. To examine the code of the other platforms, add
 their targets:
 
 ```bash

@@ -24,6 +24,8 @@ const SHA256_DARWIN_AMD64: &str =
     "21f0070ef2bc6f3da2e33c070628e3e026e5237ba5fcddb1f9e0e8cabdd809d5";
 const SHA256_WINDOWS_AMD64: &str =
     "bba9061c3dce081701ab353ec8cb73a78be73b71a538aad560f2d1067602b7fe";
+const SHA256_LINUX_AMD64: &str = "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7";
+const SHA256_LINUX_ARM64: &str = "1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Archive {
@@ -47,6 +49,8 @@ pub fn asset(platform: Platform, arch: &str) -> Result<Asset> {
         (Platform::Windows, "x86_64" | "aarch64") => {
             ("windows_amd64.zip", SHA256_WINDOWS_AMD64, Archive::Zip)
         }
+        (Platform::Linux, "x86_64") => ("linux_amd64.bz2", SHA256_LINUX_AMD64, Archive::Bzip2),
+        (Platform::Linux, "aarch64") => ("linux_arm64.bz2", SHA256_LINUX_ARM64, Archive::Bzip2),
         _ => bail!("restic has no release for {platform:?} on {arch}"),
     };
     Ok(Asset {
@@ -188,6 +192,10 @@ mod tests {
             asset(Platform::Windows, "x86_64").unwrap()
         );
         assert!(asset(Platform::Windows, "x86").is_err());
+        let linux = asset(Platform::Linux, "aarch64").unwrap();
+        assert_eq!(linux.file, format!("restic_{VERSION}_linux_arm64.bz2"));
+        assert_eq!(linux.archive, Archive::Bzip2);
+        assert!(asset(Platform::Linux, "x86_64").is_ok());
         assert!(url(&mac).starts_with("https://github.com/restic/restic/releases/download/v"));
     }
 

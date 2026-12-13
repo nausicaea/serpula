@@ -15,6 +15,7 @@ pub const JOB_NAMES: [&str; 3] = ["backup", "forget", "check"];
 pub enum Platform {
     MacOs,
     Windows,
+    Linux,
 }
 
 impl Platform {
@@ -23,14 +24,16 @@ impl Platform {
             Ok(Platform::MacOs)
         } else if cfg!(windows) {
             Ok(Platform::Windows)
+        } else if cfg!(target_os = "linux") {
+            Ok(Platform::Linux)
         } else {
-            bail!("serpula operates only on macOS and Windows")
+            bail!("serpula operates only on macOS, Windows and Linux")
         }
     }
 
     pub fn exe_suffix(self) -> &'static str {
         match self {
-            Platform::MacOs => "",
+            Platform::MacOs | Platform::Linux => "",
             Platform::Windows => ".exe",
         }
     }
@@ -40,7 +43,7 @@ impl Platform {
 pub struct Context {
     pub platform: Platform,
     pub home: PathBuf,
-    /// `%LOCALAPPDATA%` on Windows, `~/Library` on macOS.
+    /// `%LOCALAPPDATA%` on Windows, `~/Library` on macOS, `$XDG_CONFIG_HOME` (`~/.config`) on Linux.
     pub app_data: PathBuf,
     pub host_name: String,
     pub data_dir: PathBuf,
@@ -54,21 +57,73 @@ pub struct Context {
     pub ntfy_server: String,
 }
 
+/// The XDG base directories of Linux.
+#[derive(Debug, Clone)]
+pub struct Xdg {
+    pub config: PathBuf,
+    pub data: PathBuf,
+    pub cache: PathBuf,
+    pub state: PathBuf,
+}
+
+impl Xdg {
+    /// Use the variable if it is an absolute path, else the default of the XDG specification.
+    pub fn new(home: &Path, var: impl Fn(&str) -> Option<PathBuf>) -> Self {
+        let dir = |name: &str, default: &[&str]| {
+            var(name)
+                .filter(|p| p.is_absolute())
+                .unwrap_or_else(|| default.iter().fold(home.to_path_buf(), |p, d| p.join(d)))
+        };
+        Xdg {
+            config: dir("XDG_CONFIG_HOME", &[".config"]),
+            data: dir("XDG_DATA_HOME", &[".local", "share"]),
+            cache: dir("XDG_CACHE_HOME", &[".cache"]),
+            state: dir("XDG_STATE_HOME", &[".local", "state"]),
+        }
+    }
+}
+
 impl Context {
+    /// A context with the default XDG directories, for the tests.
+    #[cfg(test)]
     pub fn new(platform: Platform, home: PathBuf, app_data: PathBuf, host_name: String) -> Self {
-        let (data_dir, cache_dir, log_dir) = match platform {
+        let xdg = Xdg::new(&home, |_| None);
+        Self::with_xdg(platform, home, app_data, host_name, &xdg)
+    }
+
+    /// On Linux, the directories come from `xdg`, and `app_data` is not used.
+    fn with_xdg(
+        platform: Platform,
+        home: PathBuf,
+        app_data: PathBuf,
+        host_name: String,
+        xdg: &Xdg,
+    ) -> Self {
+        let (app_data, data_dir, cache_dir, log_dir) = match platform {
             Platform::MacOs => (
+                app_data.clone(),
                 app_data.join("Application Support").join(RDN),
                 app_data.join("Caches").join(RDN),
                 app_data.join("Logs").join(RDN),
             ),
             Platform::Windows => {
                 let base = app_data.join(RDN);
-                (base.clone(), base.join("cache"), base.join("logs"))
+                (
+                    app_data,
+                    base.clone(),
+                    base.join("cache"),
+                    base.join("logs"),
+                )
             }
+            Platform::Linux => (
+                xdg.config.clone(),
+                xdg.data.join(RDN),
+                xdg.cache.join(RDN),
+                xdg.state.join(RDN).join("logs"),
+            ),
         };
         let command_dir = match platform {
-            Platform::MacOs => home.join(".local").join("bin"),
+            Platform::MacOs | Platform::Linux => home.join(".local").join("bin"),
             Platform::Windows => data_dir.join("path"),
         };
         Context {
@@ -90,13 +145,21 @@ impl Context {
     pub fn load() -> Result<Self> {
         let platform = Platform::current()?;
         let home = env::home_dir().context("Cannot find the home directory")?;
+        let xdg = Xdg::new(&home, |name| env::var_os(name).map(PathBuf::from));
         let app_data = match platform {
             Platform::MacOs => home.join("Library"),
             Platform::Windows => env::var_os("LOCALAPPDATA")
                 .map(PathBuf::from)
                 .context("The environment variable LOCALAPPDATA is not set")?,
+            Platform::Linux => xdg.config.clone(),
         };
-        Ok(Context::new(platform, home, app_data, host_name()))
+        Ok(Context::with_xdg(
+            platform,
+            home,
+            app_data,
+            host_name(),
+            &xdg,
+        ))
     }
 
     /// The location of the installed copy of serpula. The scheduled jobs start this copy.
@@ -109,7 +172,7 @@ impl Context {
     /// command script that starts `serpula_exe`.
     pub fn command_file(&self) -> PathBuf {
         match self.platform {
-            Platform::MacOs => self.command_dir.join("serpula"),
+            Platform::MacOs | Platform::Linux => self.command_dir.join("serpula"),
             Platform::Windows => self.command_dir.join("serpula.cmd"),
         }
     }
@@ -181,6 +244,16 @@ pub fn test_windows() -> Context {
 }
 
 #[cfg(test)]
+pub fn test_linux() -> Context {
+    Context::new(
+        Platform::Linux,
+        PathBuf::from("/home/u"),
+        PathBuf::new(),
+        "host".into(),
+    )
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -219,6 +292,43 @@ mod tests {
         assert_eq!(c.restic_exe(), base.join("bin").join("restic.exe"));
         assert_eq!(c.serpula_exe(), base.join("bin").join("serpula.exe"));
         assert_eq!(c.command_file(), base.join("path").join("serpula.cmd"));
+    }
+
+    #[test]
+    fn linux_paths_use_the_xdg_defaults() {
+        let c = test_linux();
+        let data = PathBuf::from("/home/u/.local/share").join(RDN);
+        assert_eq!(c.app_data, PathBuf::from("/home/u/.config"));
+        assert_eq!(c.data_dir, data);
+        assert_eq!(c.cache_dir, PathBuf::from("/home/u/.cache").join(RDN));
+        assert_eq!(
+            c.log_dir,
+            PathBuf::from("/home/u/.local/state").join(RDN).join("logs")
+        );
+        assert_eq!(c.secrets_file, data.join("secrets").join("env"));
+        assert_eq!(c.restic_exe(), data.join("bin").join("restic"));
+        assert_eq!(c.serpula_exe(), data.join("bin").join("serpula"));
+        assert_eq!(
+            c.command_file(),
+            PathBuf::from("/home/u/.local/bin/serpula")
+        );
+    }
+
+    #[test]
+    fn xdg_uses_only_absolute_variables() {
+        // Absolute on each host platform.
+        let home = env::temp_dir().join("u");
+        let cfg = env::temp_dir().join("cfg");
+        let xdg = Xdg::new(&home, |name| match name {
+            "XDG_CONFIG_HOME" => Some(cfg.clone()),
+            "XDG_DATA_HOME" => Some(PathBuf::from("relative")),
+            "XDG_CACHE_HOME" => Some(PathBuf::new()),
+            _ => None,
+        });
+        assert_eq!(xdg.config, cfg);
+        assert_eq!(xdg.data, home.join(".local").join("share"));
+        assert_eq!(xdg.cache, home.join(".cache"));
+        assert_eq!(xdg.state, home.join(".local").join("state"));
     }
 
     #[test]

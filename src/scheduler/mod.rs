@@ -1,6 +1,8 @@
-//! The scheduler interface and its backends: launchd on macOS, Task Scheduler on Windows.
+//! The scheduler interface and its backends: launchd on macOS, Task Scheduler on Windows, systemd on
+//! Linux.
 
 mod launchd;
+mod systemd;
 mod task_scheduler;
 
 use std::path::Path;
@@ -22,6 +24,7 @@ pub fn for_platform(platform: Platform) -> Box<dyn Scheduler> {
     match platform {
         Platform::MacOs => Box::new(launchd::Launchd),
         Platform::Windows => Box::new(task_scheduler::TaskScheduler),
+        Platform::Linux => Box::new(systemd::Systemd),
     }
 }
 

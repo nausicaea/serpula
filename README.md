@@ -1,7 +1,7 @@
 # serpula
 
-serpula starts [restic](https://restic.net/) on a schedule on macOS and Windows. When a restic command
-fails, serpula sends a notification to an [ntfy](https://ntfy.sh/) topic.
+serpula starts [restic](https://restic.net/) on a schedule on macOS, Windows and Linux. When a restic
+command fails, serpula sends a notification to an [ntfy](https://ntfy.sh/) topic.
 
 serpula is one binary (ADR-0004). It installs restic itself (ADR-0005). The command `install` starts three
 scheduled jobs: backup, forget and check.
@@ -16,7 +16,8 @@ scheduled jobs: backup, forget and check.
 
 ## Requirements
 
-- macOS (Apple silicon or Intel), or Windows 11 (x86-64 or ARM).
+- macOS (Apple silicon or Intel), Windows 11 (x86-64 or ARM), or Linux (x86-64 or ARM64).
+- On Linux: systemd, glibc 2.35 or later and OpenSSL 3, for example Ubuntu 22.04 or Debian 12.
 - A restic repository.
 - Internet access during the installation. serpula downloads restic from GitHub.
 
@@ -57,6 +58,30 @@ You do not install restic. serpula installs restic in its own directory.
 
 4. If Windows SmartScreen shows a warning, select "More info" and then "Run anyway". The binary has no
    signature.
+5. Do the steps in "Procedure: complete the installation".
+
+## Procedure: install serpula on Linux
+
+1. Download `serpula-x86_64-unknown-linux-gnu` (x86-64) or `serpula-aarch64-unknown-linux-gnu` (ARM64)
+   from the latest release.
+2. Make the file executable:
+
+   ```bash
+   chmod +x ~/Downloads/serpula-x86_64-unknown-linux-gnu
+   ```
+
+3. Install serpula as your user, not as root. Give the files and folders for the backup:
+
+   ```bash
+   ~/Downloads/serpula-x86_64-unknown-linux-gnu install ~/Documents ~/Pictures
+   ```
+
+4. Optional: let the jobs run also when you are not logged in (see "Schedule"):
+
+   ```bash
+   loginctl enable-linger
+   ```
+
 5. Do the steps in "Procedure: complete the installation".
 
 ## Procedure: complete the installation
@@ -157,6 +182,7 @@ serpula excludes caches, temporary files and files that the operating system loc
 
 - macOS: `~/.Trash`, `~/Library/Caches`, `~/Library/Logs`, the caches of the app containers and
   `.DS_Store`.
+- Linux: the cache directory (`~/.cache`), the trash (`~/.local/share/Trash`) and `~/.thumbnails`.
 - Windows: the registry files of the user (`NTUSER.DAT`, `UsrClass.dat`), the system files of a drive (for
   example `pagefile.sys`), `%LOCALAPPDATA%\Temp` and the caches of Windows, Edge, Chrome and Firefox. On
   Windows, the patterns ignore the case. serpula also gives `--exclude-cloud-files`, so that restic does
@@ -200,6 +226,11 @@ On macOS, the launchd labels are `net.nausicaea.serpula.backup`, `.forget` and `
 tasks are in the Task Scheduler folder `\net.nausicaea.serpula`. On Windows, a task runs only when the user
 is logged on. If the computer was off at the time of a task, the task runs as soon as possible.
 
+On Linux, each job is a systemd user timer and a service: `net.nausicaea.serpula.backup.timer` and
+`.service`, and the same for `forget` and `check`. A timer runs only while the user is logged in, unless
+lingering is on (`loginctl enable-linger`). If the computer was off at the time of `forget` or `check`, the
+job runs as soon as possible. To see the jobs, use `systemctl --user list-timers 'net.nausicaea.serpula.*'`.
+
 To change a time, edit the scheduled job. The next `install` overwrites your change.
 
 ## Logs
@@ -214,14 +245,14 @@ each log file and deletes older files.
 The command `install` adds the command `serpula` to the PATH (ADR-0006). You do not need administrator
 rights.
 
-- macOS: serpula makes the symbolic link `~/.local/bin/serpula` to the installed copy. If `~/.local/bin` is
+- macOS and Linux: serpula makes the symbolic link `~/.local/bin/serpula` to the installed copy. If `~/.local/bin` is
   not in the PATH, serpula adds three lines to `~/.zprofile` (zsh) or to the login profile of bash. The
   lines start with `# serpula: begin`. For a different shell, add `~/.local/bin` to the PATH manually.
 - Windows: serpula writes `DATA\path\serpula.cmd`. This file starts the installed copy. serpula adds
   `DATA\path` to the end of the PATH of the user.
 
 serpula does not replace a file `~/.local/bin/serpula` that it did not write. The command `uninstall`
-removes the link or the file and the change to the PATH. On macOS, `uninstall` keeps the lines in the login
+removes the link or the file and the change to the PATH. On macOS and Linux, `uninstall` keeps the lines in the login
 profile if `~/.local/bin` contains other files.
 
 ## Configuration
@@ -239,7 +270,7 @@ The secrets file also contains `NTFY_TOPIC`, the ntfy topic for the notification
 topic, serpula makes a random topic and writes it to the file. The environment variable `NTFY_TOPIC` has
 priority over the file. serpula sends the notifications to `ntfy.sh`.
 
-Use `serpula secret set` to change a secret. On macOS, you can also edit the secrets file. It contains
+Use `serpula secret set` to change a secret. On macOS and Linux, you can also edit the secrets file. It contains
 `NAME=VALUE` lines. On Windows, the file is encrypted (DPAPI), so you cannot edit it.
 
 ## Files
@@ -249,11 +280,21 @@ Use `serpula secret set` to change a secret. On macOS, you can also edit the sec
 | `~/Library/Application Support/net.nausicaea.serpula/` | `%LOCALAPPDATA%\net.nausicaea.serpula\` | The data directory. Below, `DATA`. |
 | `DATA/bin/` | `DATA\bin\` | serpula and restic. |
 | `~/.local/bin/serpula` | `DATA\path\serpula.cmd` | The command `serpula` in the PATH. |
-| `DATA/secrets/env` | `DATA\secrets\env` | The secrets file. macOS: mode `0600`. Windows: encrypted with DPAPI. |
+| `DATA/secrets/env` | `DATA\secrets\env` | The secrets file. macOS and Linux: mode `0600`. Windows: encrypted with DPAPI. |
 | `DATA/serpula.lock` | `DATA\serpula.lock` | The lock file. Only one restic command runs at a time. |
 | `~/Library/Caches/net.nausicaea.serpula/` | `DATA\cache\` | The restic cache. |
 | `~/Library/Logs/net.nausicaea.serpula/` | `DATA\logs\` | The output of the scheduled jobs (see "Logs"). |
 | `~/Library/LaunchAgents/net.nausicaea.serpula.*.plist` | Task Scheduler | The scheduled jobs. |
+
+On Linux, serpula uses the XDG base directories. If a variable `XDG_*_HOME` is set, it replaces the default
+directory below.
+
+| Linux | Contents |
+| --- | --- |
+| `~/.local/share/net.nausicaea.serpula/` | The data directory, `DATA`. It has the same contents as on macOS. |
+| `~/.cache/net.nausicaea.serpula/` | The restic cache. |
+| `~/.local/state/net.nausicaea.serpula/logs/` | The output of the scheduled jobs (see "Logs"). |
+| `~/.config/systemd/user/net.nausicaea.serpula.*` | The scheduled jobs. |
 
 ## Documentation
 

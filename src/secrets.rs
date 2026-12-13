@@ -1,7 +1,7 @@
 //! The secrets file and the environment of restic.
 //!
-//! The secrets file contains `NAME=VALUE` lines. On macOS, the file has mode 0600. On Windows, DPAPI
-//! encrypts the file with the key of the user.
+//! The secrets file contains `NAME=VALUE` lines. On macOS and Linux, the file has mode 0600. On Windows,
+//! DPAPI encrypts the file with the key of the user.
 
 use std::fs;
 use std::path::Path;

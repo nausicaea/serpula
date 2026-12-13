@@ -38,7 +38,7 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,6 +67,9 @@ jobs:
         - { os: macos-latest, target: aarch64-apple-darwin, exe: serpula }
         - { os: macos-latest, target: x86_64-apple-darwin, exe: serpula }
         - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: serpula.exe }
+        # The oldest Ubuntu runner gives the oldest glibc, so that the binary operates on more distributions.
+        - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, exe: serpula }
+        - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, exe: serpula }
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

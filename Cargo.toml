@@ -3,7 +3,7 @@ name = "serpula"
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.89"
-description = "Start restic on a schedule on macOS and Windows, and send a notification when restic fails"
+description = "Start restic on a schedule on macOS, Windows and Linux, and send a notification when restic fails"
 license = "Unlicense"
 publish = false
 
