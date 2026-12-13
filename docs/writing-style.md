@@ -31,7 +31,8 @@ These are the most important rules for this project.
 | Term | Meaning |
 | --- | --- |
 | Launchd agent | A plist file in `~/Library/LaunchAgents` that starts serpula on a schedule (macOS). |
-| Scheduled job | A launchd agent or a Task Scheduler task that starts serpula on a schedule. |
+| Scheduled job | A launchd agent, a Task Scheduler task or a systemd timer that starts serpula on a schedule. |
+| systemd timer | A `.timer` unit and its `.service` unit in `~/.config/systemd/user` (Linux). |
 | Task | A Task Scheduler task in the folder `\net.nausicaea.serpula` (Windows). |
 | Secrets file | The file with the restic password, the access keys and the ntfy topic. |
 | Snapshot | One backup in the restic repository. |

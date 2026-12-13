@@ -149,13 +149,26 @@ pub fn default_excludes(ctx: &Context) -> Vec<String> {
             args.push("--exclude-cloud-files".into());
             args
         }
+        Platform::Linux => {
+            // The XDG base directories are the parents of the directories of serpula.
+            let parent = |p: &PathBuf| p.parent().unwrap_or(p).to_path_buf();
+            let (cache, data) = (parent(&ctx.cache_dir), parent(&ctx.data_dir));
+            [
+                cache.display().to_string(),
+                path(&data, &["Trash"]),
+                path(&ctx.home, &[".thumbnails"]),
+            ]
+            .into_iter()
+            .map(|p| format!("--exclude={p}"))
+            .collect()
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context::{test_macos, test_windows};
+    use crate::context::{test_linux, test_macos, test_windows};
 
     fn settings() -> JobSettings {
         JobSettings {
@@ -248,5 +261,18 @@ mod tests {
         assert!(e.contains(&"--exclude-cloud-files".to_string()));
         assert!(e.iter().any(|a| a.contains("Temp")));
         assert!(!e.iter().any(|a| a.starts_with("--exclude=")));
+    }
+
+    #[test]
+    fn linux_default_excludes() {
+        let e = default_excludes(&test_linux());
+        assert_eq!(
+            e,
+            [
+                "--exclude=/home/u/.cache",
+                "--exclude=/home/u/.local/share/Trash",
+                "--exclude=/home/u/.thumbnails"
+            ]
+        );
     }
 }

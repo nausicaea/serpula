@@ -19,7 +19,7 @@ repeat them.
 | `src/main.rs` | The command line and the commands. |
 | `src/context.rs` | `RDN`, the platform and the paths. |
 | `src/job.rs` | The scheduled jobs, their restic arguments and the default excludes. |
-| `src/scheduler/` | The `Scheduler` interface. `launchd.rs` for macOS, `task_scheduler.rs` for Windows. |
+| `src/scheduler/` | The `Scheduler` interface. `launchd.rs` for macOS, `task_scheduler.rs` for Windows, `systemd.rs` for Linux. |
 | `src/restic.rs` | The download of restic and the restic commands. |
 | `src/secrets.rs` | The secrets file, DPAPI and the environment of restic. |
 | `src/notify.rs` | The ntfy notifications. |
@@ -31,9 +31,9 @@ Each file contains its unit tests.
 
 ## Rules
 
-- serpula operates on macOS and Windows (ADR-0004). Examine each change for both platforms.
-- Do not change `RDN`, the paths in `Context`, the launchd labels or the task names without a reason in
-  the pull request. Installed jobs and secrets files use them.
+- serpula operates on macOS, Windows and Linux (ADR-0004, ADR-0007). Examine each change for all platforms.
+- Do not change `RDN`, the paths in `Context`, the launchd labels, the task names or the systemd unit names
+  without a reason in the pull request. Installed jobs and secrets files use them.
 - Give restic only the variables of `ALLOWED` in `src/secrets.rs`.
 - Keep the notification content as SECURITY.md describes. Add no secret, path or restic output.
 - Do not add a dependency without a reason in the pull request.

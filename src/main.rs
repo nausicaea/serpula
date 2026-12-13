@@ -1,5 +1,5 @@
-//! serpula starts restic on a schedule on macOS and Windows. When a restic command fails, serpula sends a
-//! notification to an ntfy topic.
+//! serpula starts restic on a schedule on macOS, Windows and Linux. When a restic command fails, serpula
+//! sends a notification to an ntfy topic.
 
 mod context;
 mod job;

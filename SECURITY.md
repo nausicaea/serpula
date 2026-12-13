@@ -14,12 +14,12 @@ Only the latest release gets security fixes.
 
 serpula keeps the password of a restic repository and, for S3, the access keys. A summary of the controls:
 
-- The secrets are in one file. On macOS, the file has mode `0600`, and its directory has mode `0700`. On
-  Windows, DPAPI encrypts the file with the key of the user.
+- The secrets are in one file. On macOS and Linux, the file has mode `0600`, and its directory has mode
+  `0700`. On Windows, DPAPI encrypts the file with the key of the user.
 - `serpula secret set` reads a password or a key without an echo, so that it is not in the shell history.
 - serpula gives restic only the variables in [README.md](README.md), "Configuration".
 - The scheduled jobs do not contain secrets. They contain only the path of serpula and the restic
-  arguments. On Windows, a task runs with the rights of the user, without administrator rights.
+  arguments. On Windows and Linux, a job runs with the rights of the user, without administrator or root rights.
 - serpula downloads restic over HTTPS from the GitHub releases of restic. It runs the download only if the
   SHA-256 is equal to the value in the source code (ADR-0005).
 - A notification gives only the restic command, the host name and the type of the error. It does not give
@@ -32,7 +32,7 @@ serpula keeps the password of a restic repository and, for S3, the access keys. 
 
 ## Recommendations for users
 
-1. Keep the secrets file on a disk with full-disk encryption (FileVault or BitLocker).
+1. Keep the secrets file on a disk with full-disk encryption (FileVault, BitLocker or LUKS).
 2. Do not put secrets into the scheduled jobs or into the shell history.
 3. Do not publish your ntfy topic. Anyone with the topic can read the notifications.
 4. Keep a copy of the repository password in a password manager. Without it, you cannot restore a backup.

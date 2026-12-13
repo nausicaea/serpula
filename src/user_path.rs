@@ -1,7 +1,7 @@
 //! The command `serpula` in the PATH of the user (ADR-0006).
 //!
-//! - macOS: `~/.local/bin/serpula` is a symbolic link to the installed copy. If `~/.local/bin` is not in
-//!   the PATH, serpula adds a block of lines to the login profile of the shell.
+//! - macOS and Linux: `~/.local/bin/serpula` is a symbolic link to the installed copy. If `~/.local/bin`
+//!   is not in the PATH, serpula adds a block of lines to the login profile of the shell.
 //! - Windows: `DATA\path\serpula.cmd` starts the installed copy. serpula adds `DATA\path` to the PATH
 //!   of the user in the registry.
 //!

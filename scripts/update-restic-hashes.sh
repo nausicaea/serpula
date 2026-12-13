@@ -24,7 +24,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 url="https://github.com/restic/restic/releases/download/v$new"
 curl -fsSL -o "$tmp/SHA256SUMS" "$url/SHA256SUMS"
-for pair in DARWIN_ARM64:darwin_arm64.bz2 DARWIN_AMD64:darwin_amd64.bz2 WINDOWS_AMD64:windows_amd64.zip; do
+for pair in DARWIN_ARM64:darwin_arm64.bz2 DARWIN_AMD64:darwin_amd64.bz2 WINDOWS_AMD64:windows_amd64.zip \
+    LINUX_AMD64:linux_amd64.bz2 LINUX_ARM64:linux_arm64.bz2; do
     name="SHA256_${pair%%:*}"
     asset="restic_${new}_${pair#*:}"
     curl -fsSL -o "$tmp/$asset" "$url/$asset" || { echo "No restic release file $asset" >&2; exit 1; }
