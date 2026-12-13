@@ -316,17 +316,19 @@ mod tests {
 
     #[test]
     fn xdg_uses_only_absolute_variables() {
-        let home = Path::new("/home/u");
-        let xdg = Xdg::new(home, |name| match name {
-            "XDG_CONFIG_HOME" => Some(PathBuf::from("/cfg")),
+        // Absolute on each host platform.
+        let home = env::temp_dir().join("u");
+        let cfg = env::temp_dir().join("cfg");
+        let xdg = Xdg::new(&home, |name| match name {
+            "XDG_CONFIG_HOME" => Some(cfg.clone()),
             "XDG_DATA_HOME" => Some(PathBuf::from("relative")),
             "XDG_CACHE_HOME" => Some(PathBuf::new()),
             _ => None,
         });
-        assert_eq!(xdg.config, PathBuf::from("/cfg"));
-        assert_eq!(xdg.data, PathBuf::from("/home/u/.local/share"));
-        assert_eq!(xdg.cache, PathBuf::from("/home/u/.cache"));
-        assert_eq!(xdg.state, PathBuf::from("/home/u/.local/state"));
+        assert_eq!(xdg.config, cfg);
+        assert_eq!(xdg.data, home.join(".local").join("share"));
+        assert_eq!(xdg.cache, home.join(".cache"));
+        assert_eq!(xdg.state, home.join(".local").join("state"));
     }
 
     #[test]

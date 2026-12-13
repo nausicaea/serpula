@@ -265,13 +265,14 @@ mod tests {
 
     #[test]
     fn linux_default_excludes() {
-        let e = default_excludes(&test_linux());
+        let c = test_linux();
+        let arg = |p: PathBuf| format!("--exclude={}", p.display());
         assert_eq!(
-            e,
+            default_excludes(&c),
             [
-                "--exclude=/home/u/.cache",
-                "--exclude=/home/u/.local/share/Trash",
-                "--exclude=/home/u/.thumbnails"
+                arg(c.home.join(".cache")),
+                arg(c.home.join(".local").join("share").join("Trash")),
+                arg(c.home.join(".thumbnails")),
             ]
         );
     }
