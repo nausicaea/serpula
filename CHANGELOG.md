@@ -1,3 +1,10 @@
+## v0.3.0 (2026-12-14)
+
+### Feat
+
+- add Linux with systemd user units (#24)
+- add the command serpula to the PATH and remove stale locks (#22)
+
 ## v0.2.0 (2026-12-11)
 
 ### BREAKING CHANGE
