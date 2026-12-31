@@ -13,7 +13,7 @@ bzip2 = "0.6.1"
 clap = { version = "4.6.10", features = ["derive"] }
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 getrandom = "0.4.4"
-rpassword = "7.5.5"
+rpassword = "8.0.0"
 sha2 = "0.11.3"
 ureq = { version = "3.6.0", default-features = false, features = ["native-tls"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
